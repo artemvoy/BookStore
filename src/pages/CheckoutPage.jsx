@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useOutletContext } from 'react-router-dom';
-import { checkout, getCart } from '../api.js';
+import { checkout, getCart, removeCartItem, updateCartItem } from '../api.js';
 import BookCover from '../components/BookCover.jsx';
 import CartSummary from '../components/CartSummary.jsx';
 import { ChevronRight, PlusIcon } from '../components/icons.jsx';
@@ -26,6 +26,72 @@ const PAYMENT = [
 const CITIES = ['Київ', 'Львів', 'Харків', 'Одеса', 'Дніпро', 'Запоріжжя', 'Вінниця', 'Івано-Франківськ', 'Полтава', 'Чернігів'];
 
 const PHONE_RE = /^\d{9}$/;
+
+const EMPTY_FORM = {
+  firstName: '',
+  lastName: '',
+  email: '',
+  phone: '',
+  delivery: DELIVERY[0].id,
+  city: '',
+  detail: '',
+  payment: '',
+};
+
+// What the buyer typed survives a trip to the cart (e.g. after a stock problem) and a reload.
+// sessionStorage keeps it to this tab; it is cleared once the order goes through.
+const DRAFT_KEY = 'checkoutDraft';
+
+function readDraft() {
+  try {
+    return { ...EMPTY_FORM, ...JSON.parse(sessionStorage.getItem(DRAFT_KEY)) };
+  } catch {
+    return EMPTY_FORM;
+  }
+}
+
+function saveDraft(form) {
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(form));
+  } catch {
+    // Without storage the form simply isn't remembered.
+  }
+}
+
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // nothing to clear
+  }
+}
+
+// Banner listing the books the server couldn't reserve, with a one-click fix for each.
+function StockProblems({ shortages, items, busy, onFix }) {
+  return (
+    <div className="stock-problems" role="alert">
+      <p className="stock-problems-title">Замовлення не оформлено: деяких книжок не вистачає на складі.</p>
+      <ul>
+        {shortages.map((s) => {
+          const inCart = items.some((i) => i.id === s.cartItemId);
+          return (
+            <li key={s.cartItemId}>
+              <span>
+                «{s.bookTitle}»: у кошику {s.requested} шт., {s.available > 0 ? `на складі лише ${s.available} шт.` : 'немає в наявності'}
+              </span>
+              {inCart && (
+                <button type="button" className="btn-outline-accent btn-small" disabled={busy} onClick={() => onFix(s)}>
+                  {s.available > 0 ? `Залишити ${s.available} шт.` : 'Прибрати із замовлення'}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="stock-problems-note">Кошик і ваші дані доставки збережено. Виправте кількість і натисніть «Оформити замовлення» ще раз.</p>
+    </div>
+  );
+}
 
 function validate(form) {
   const errors = {};
@@ -97,23 +163,23 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const { refreshCart } = useOutletContext();
   const [items, setItems] = useState(null);
-  const [form, setForm] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    delivery: DELIVERY[0].id,
-    city: '',
-    detail: '',
-    payment: '',
-  });
+  const [form, setForm] = useState(readDraft);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [sending, setSending] = useState(false);
+  // Lines the server refused (409 from checkout), keyed by cart item id.
+  const [shortages, setShortages] = useState([]);
+  const [fixing, setFixing] = useState(false);
+
+  const loadCart = () => getCart().then(setItems).catch(() => setItems([]));
 
   useEffect(() => {
-    if (loggedIn) getCart().then(setItems).catch(() => setItems([]));
+    if (loggedIn) loadCart();
   }, [loggedIn]);
+
+  useEffect(() => {
+    saveDraft(form);
+  }, [form]);
 
   useEffect(() => {
     if (!profile) return;
@@ -153,15 +219,44 @@ export default function CheckoutPage() {
 
     setSending(true);
     setServerError('');
+    setShortages([]);
     try {
       const { orderId } = await checkout(address);
+      clearDraft();
       refreshCart();
-      navigate('/order/success', { replace: true, state: { orderId, cover: coverOf(items[0]) } });
+      navigate(`/order/${orderId}`, { replace: true, state: { justPlaced: true, cover: coverOf(items[0]) } });
     } catch (err) {
-      setServerError(err.message);
+      if (err.status === 409 && err.data?.shortages?.length) {
+        // Nothing was ordered and the cart is untouched; show what ran out with fresh stock numbers.
+        setShortages(err.data.shortages);
+        setServerError(err.message);
+        await loadCart();
+        document.querySelector('.stock-problems')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        setServerError(err.message);
+      }
       setSending(false);
     }
   };
+
+  const fixShortage = async (shortage) => {
+    setFixing(true);
+    try {
+      if (shortage.available > 0) await updateCartItem(shortage.cartItemId, shortage.available);
+      else await removeCartItem(shortage.cartItemId);
+      const left = shortages.filter((s) => s.cartItemId !== shortage.cartItemId);
+      setShortages(left);
+      if (left.length === 0) setServerError('');
+      await loadCart();
+      refreshCart();
+    } catch (err) {
+      setServerError(err.message);
+    } finally {
+      setFixing(false);
+    }
+  };
+
+  const shortageOf = (item) => shortages.find((s) => s.cartItemId === item.id);
 
   let body;
   if (!items) body = <p className="catalog-empty">Завантаження…</p>;
@@ -177,9 +272,12 @@ export default function CheckoutPage() {
                 ✎
               </Link>
             </div>
+            {shortages.length > 0 && (
+              <StockProblems shortages={shortages} items={items} busy={fixing} onFix={fixShortage} />
+            )}
             <ul className="cart-lines">
               {items.map((item) => (
-                <li key={item.id} className="cart-line cart-line--compact">
+                <li key={item.id} className={`cart-line cart-line--compact${shortageOf(item) ? ' cart-line--short' : ''}`}>
                   <span className="cart-line-cover">
                     <BookCover book={coverOf(item)} />
                   </span>
@@ -190,6 +288,11 @@ export default function CheckoutPage() {
                     </div>
                     <p className="cart-line-author">{item.authorFullName}</p>
                     <p className="cart-line-qty">{item.quantity} шт</p>
+                    {shortageOf(item) && (
+                      <p className="form-status form-status--error">
+                        {shortageOf(item).available > 0 ? `На складі лише ${shortageOf(item).available} шт.` : 'Немає в наявності'}
+                      </p>
+                    )}
                   </div>
                   <div className="cart-line-side">
                     <strong className="cart-line-price">{item.price * item.quantity} грн</strong>

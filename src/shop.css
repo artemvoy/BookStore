@@ -3412,3 +3412,254 @@
 .panel .field-control {
   min-width: 0;
 }
+
+/* Order history and order page */
+.order-history {
+  margin-top: 24px;
+  padding: 28px;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.order-history .panel-title {
+  margin-bottom: 16px;
+}
+
+.order-history-empty {
+  margin: 0;
+  font-family: var(--font-body);
+  color: var(--color-muted);
+}
+
+.order-history-empty a {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.order-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-card {
+  padding: 18px 20px;
+  border: 1px solid #eeeee6;
+  border-radius: 10px;
+  background: #fff;
+  font-family: var(--font-body);
+}
+
+.order-page .order-card {
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08);
+}
+
+.order-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.order-card-number {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+
+.order-card-number a:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.order-card-date {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.order-status {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff3d6;
+  color: #8a5a00;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.order-status--paid,
+.order-status--processing,
+.order-status--shipped {
+  background: #e0eefc;
+  color: #1d4f91;
+}
+
+.order-status--completed {
+  background: #dff3c8;
+  color: #2c6b12;
+}
+
+.order-status--cancelled {
+  background: #fde3e3;
+  color: var(--color-price);
+}
+
+.order-card-summary {
+  display: flex;
+  gap: 32px;
+  margin: 14px 0 0;
+}
+
+.order-card-summary dt {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.order-card-summary dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.order-card-books {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.order-card-items {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #eeeee6;
+}
+
+.order-card-items li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid #eeeee6;
+}
+
+.order-card-cover .book-cover {
+  width: 100%;
+  font-size: 0;
+}
+
+.order-card-title:hover {
+  color: var(--color-primary);
+}
+
+.order-card-qty {
+  font-size: 13px;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.order-card-address {
+  margin-top: 14px;
+}
+
+.order-card-address h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.order-card-address p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.order-page-body {
+  padding-top: 24px;
+  padding-bottom: 48px;
+}
+
+.order-page-body .order-card {
+  margin-top: 20px;
+}
+
+.order-page-links {
+  margin: 16px 0 0;
+  font-family: var(--font-body);
+}
+
+.order-page-links a {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.order-success .order-status {
+  margin-left: 4px;
+}
+
+/* Checkout: books the warehouse couldn't cover */
+.stock-problems {
+  margin: 14px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid #f6b7b0;
+  border-radius: 8px;
+  background: #fff4f2;
+  font-family: var(--font-body);
+  font-size: 14px;
+}
+
+.stock-problems-title {
+  margin: 0 0 8px;
+  font-weight: 600;
+  color: var(--color-price);
+}
+
+.stock-problems ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stock-problems li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stock-problems-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.cart-line--short {
+  margin: 0 -8px;
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: 6px;
+  background: #fff4f2;
+}
+
+@media (max-width: 600px) {
+  .order-history {
+    padding: 16px;
+  }
+
+  .order-card-items li {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+
+  .order-card-qty {
+    grid-column: 2;
+  }
+}

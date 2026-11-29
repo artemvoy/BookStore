@@ -103,6 +103,8 @@ export async function api(path, options) {
     const message = MESSAGES[raw] ?? raw;
     const error = new Error(message);
     error.status = res.status;
+    // Extra details from the body, e.g. checkout's list of books that ran out.
+    error.data = data;
     throw error;
   }
   return data;
@@ -217,7 +219,23 @@ export const updateCartItem = (id, quantity) => api(`/cart/${id}`, { method: 'PU
 export const removeCartItem = (id) => api(`/cart/${id}`, { method: 'DELETE' });
 
 // The backend stores the whole delivery/contact block as one ShippingAddress string.
+// Answers { orderId, totalAmount, status }; a 409 carries data.shortages when books ran out.
 export const checkout = (shippingAddress) => api('/orders/checkout', { method: 'POST', body: { shippingAddress } });
+
+// The signed-in user's orders, newest first.
+export const getOrders = () => api('/orders');
+
+// OrderStatus values from the backend and how the shop names them.
+export const ORDER_STATUS = {
+  Pending: 'Прийнято, очікує обробки',
+  Paid: 'Оплачено',
+  Processing: 'Комплектується',
+  Shipped: 'Відправлено',
+  Completed: 'Виконано',
+  Cancelled: 'Скасовано',
+};
+
+export const orderStatusLabel = (status) => ORDER_STATUS[status] ?? status;
 
 export const getAuthor = (id) => api(`/authors/${id}`);
 

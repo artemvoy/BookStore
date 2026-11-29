@@ -26,7 +26,7 @@ export default function App() {
         <Route path="/author/:id" element={<AuthorPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
-        <Route path="/order/success" element={<OrderSuccess />} />
+        <Route path="/order/:id" element={<OrderSuccess />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/admin" element={<Admin />} />
       </Route>

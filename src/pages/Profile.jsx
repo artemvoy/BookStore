@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { changePassword, deleteAvatar, getProfile, logout, updateProfile, uploadAvatar } from '../api.js';
+import { changePassword, deleteAvatar, getOrders, getProfile, logout, updateProfile, uploadAvatar } from '../api.js';
+import OrderCard from '../components/OrderCard.jsx';
 import TextField from '../components/TextField.jsx';
 import { ChevronRight } from '../components/icons.jsx';
 import useAuth from '../useAuth.js';
@@ -209,6 +210,45 @@ function PasswordForm() {
   );
 }
 
+// "Мої замовлення": everything GET /orders returns, newest first.
+function OrderHistory() {
+  const [orders, setOrders] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    getOrders()
+      .then(setOrders)
+      .catch((err) => setError(err.message));
+  }, []);
+
+  // Links like /profile#orders scroll here once the list has rendered.
+  useEffect(() => {
+    if (orders && window.location.hash === '#orders') document.getElementById('orders')?.scrollIntoView();
+  }, [orders]);
+
+  return (
+    <section className="order-history" id="orders">
+      <h2 className="panel-title">Мої замовлення</h2>
+      {error && <p className="form-status form-status--error">{error}</p>}
+      {!orders && !error && <p className="catalog-empty">Завантаження…</p>}
+      {orders?.length === 0 && (
+        <p className="order-history-empty">
+          Ви ще нічого не замовляли. <Link to="/catalog">Перейти до каталогу</Link>
+        </p>
+      )}
+      {orders?.length > 0 && (
+        <ul className="order-history-list">
+          {orders.map((order) => (
+            <li key={order.id}>
+              <OrderCard order={order} compact />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default function Profile() {
   const loggedIn = useAuth();
   const navigate = useNavigate();
@@ -264,6 +304,7 @@ export default function Profile() {
             <PasswordForm />
           </div>
         )}
+        {profile && <OrderHistory />}
       </div>
     </div>
   );
