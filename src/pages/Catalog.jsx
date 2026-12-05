@@ -182,7 +182,8 @@ function SortSelect({ value, onChange }) {
   );
 }
 
-export default function Catalog() {
+// `promo` turns the catalog into a promotion page ({ title, text }): its own heading and intro over the same list.
+export default function Catalog({ promo }) {
   const { slug } = useParams();
   const [params, setParams] = useSearchParams();
   const categories = useCategories();
@@ -266,7 +267,7 @@ export default function Catalog() {
 
   const priceActive = minPrice > bounds.min || maxPrice < bounds.max;
   const activeCount = (authorId ? 1 : 0) + (priceActive ? 1 : 0);
-  const title = query ? `Пошук: «${query}»` : category?.name ?? 'Каталог';
+  const title = query ? `Пошук: «${query}»` : promo?.title ?? category?.name ?? 'Каталог';
   const { items: books, totalItems: total, totalPages } = result;
 
   return (
@@ -275,6 +276,12 @@ export default function Catalog() {
         <nav className="breadcrumbs" aria-label="Навігація">
           <Link to="/">Головна</Link>
           <ChevronRight size={14} />
+          {promo && (
+            <>
+              <Link to="/promotions">Акції</Link>
+              <ChevronRight size={14} />
+            </>
+          )}
           {query && category ? (
             <>
               <Link to={`/catalog/${category.slug}`}>{category.name}</Link>
@@ -284,6 +291,7 @@ export default function Catalog() {
           <span aria-current="page">{title}</span>
         </nav>
         <h1 className="page-title">{title}</h1>
+        {promo && !query && <p className="promo-intro">{promo.text}</p>}
 
         <div className="catalog-layout">
           <aside className={`filters${filtersOpen ? ' is-open' : ''}`} aria-label="Фільтри">

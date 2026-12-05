@@ -6,7 +6,7 @@ import BookCover from './BookCover.jsx';
 export const formatPrice = (value) => `${Number(value).toLocaleString('uk-UA', { maximumFractionDigits: 2 })} грн`;
 
 // The backend sends UTC dates without a zone suffix; without one the browser would read them as local time.
-const parseServerDate = (iso) => new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`);
+export const parseServerDate = (iso) => new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`);
 
 export const formatOrderDate = (iso) =>
   parseServerDate(iso).toLocaleString('uk-UA', {

@@ -1,11 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { changePassword, deleteAvatar, getOrders, getProfile, logout, updateProfile, uploadAvatar } from '../api.js';
-import OrderCard from '../components/OrderCard.jsx';
-import TextField from '../components/TextField.jsx';
-import { ChevronRight } from '../components/icons.jsx';
-import useAuth from '../useAuth.js';
-import { notifyProfileChange } from '../useProfile.js';
+import { useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import { changePassword, deleteAvatar, updateProfile, uploadAvatar } from '../../api.js';
+import TextField from '../../components/TextField.jsx';
+import { notifyProfileChange } from '../../useProfile.js';
 
 function Status({ status }) {
   if (!status) return null;
@@ -113,7 +110,7 @@ function PersonalData({ profile, onSaved }) {
 
   return (
     <form className="panel" onSubmit={handleSubmit} noValidate>
-      <h2 className="panel-title">Особисті дані</h2>
+      <h2 className="panel-title">Мої дані</h2>
       <Avatar
         profile={profile}
         onChange={(avatarUrl) => {
@@ -210,102 +207,13 @@ function PasswordForm() {
   );
 }
 
-// "Мої замовлення": everything GET /orders returns, newest first.
-function OrderHistory() {
-  const [orders, setOrders] = useState(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    getOrders()
-      .then(setOrders)
-      .catch((err) => setError(err.message));
-  }, []);
-
-  // Links like /profile#orders scroll here once the list has rendered.
-  useEffect(() => {
-    if (orders && window.location.hash === '#orders') document.getElementById('orders')?.scrollIntoView();
-  }, [orders]);
-
+// "Мої дані": photo, name and password.
+export default function MyData() {
+  const { profile, setProfile } = useOutletContext();
   return (
-    <section className="order-history" id="orders">
-      <h2 className="panel-title">Мої замовлення</h2>
-      {error && <p className="form-status form-status--error">{error}</p>}
-      {!orders && !error && <p className="catalog-empty">Завантаження…</p>}
-      {orders?.length === 0 && (
-        <p className="order-history-empty">
-          Ви ще нічого не замовляли. <Link to="/catalog">Перейти до каталогу</Link>
-        </p>
-      )}
-      {orders?.length > 0 && (
-        <ul className="order-history-list">
-          {orders.map((order) => (
-            <li key={order.id}>
-              <OrderCard order={order} compact />
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-export default function Profile() {
-  const loggedIn = useAuth();
-  const navigate = useNavigate();
-  const [profile, setProfile] = useState(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (!loggedIn) return;
-    getProfile()
-      .then(setProfile)
-      .catch((err) => setError(err.message));
-  }, [loggedIn]);
-
-  if (!loggedIn) return <Navigate to="/sign-in" replace state={{ from: '/profile' }} />;
-
-  const handleLogout = async () => {
-    await logout().catch(() => {});
-    navigate('/');
-  };
-
-  const name = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ');
-
-  return (
-    <div className="profile-page">
-      <div className="container">
-        <nav className="breadcrumbs" aria-label="Навігація">
-          <Link to="/">Головна</Link>
-          <ChevronRight size={14} />
-          <span aria-current="page">Особистий кабінет</span>
-        </nav>
-        <div className="profile-head">
-          <div>
-            <h1 className="page-title">Особистий кабінет</h1>
-            {profile && <p className="profile-greeting">Вітаємо{name ? `, ${name}` : ''}!</p>}
-          </div>
-          <div className="profile-head-actions">
-            {profile?.isAdmin && (
-              <Link to="/admin" className="btn-primary">
-                Панель адміністратора
-              </Link>
-            )}
-            <button type="button" className="btn-outline-accent" onClick={handleLogout}>
-              Вийти
-            </button>
-          </div>
-        </div>
-
-        {error && <p className="catalog-empty">{error}</p>}
-        {!profile && !error && <p className="catalog-empty">Завантаження…</p>}
-        {profile && (
-          <div className="profile-grid">
-            <PersonalData profile={profile} onSaved={(next) => setProfile((p) => ({ ...p, ...next }))} />
-            <PasswordForm />
-          </div>
-        )}
-        {profile && <OrderHistory />}
-      </div>
+    <div className="account-stack">
+      <PersonalData profile={profile} onSaved={(next) => setProfile((p) => ({ ...p, ...next }))} />
+      <PasswordForm />
     </div>
   );
 }

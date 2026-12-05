@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import BrandLogo from './BrandLogo.jsx';
 import { NAV_LINKS } from '../../data/shop.js';
+
+// Nav pills that already have a page; the rest stay placeholders.
+const NAV_ROUTES = { Акції: '/promotions', 'Подарункові картки': '/profile/gift-cards' };
 import useAuth from '../../useAuth.js';
 import useProfile from '../../useProfile.js';
 import useCategories from '../../useCategories.js';
@@ -126,9 +129,9 @@ export default function Header({ cartCount = 0 }) {
           <Link to={loggedIn ? '/profile' : '/sign-in'} className="icon-btn" aria-label="Особистий кабінет">
             {profile?.avatarUrl ? <img className="header-avatar" src={profile.avatarUrl} alt="" /> : <UserIcon />}
           </Link>
-          <button type="button" className="icon-btn" aria-label="Обране">
+          <Link to="/wishlist" className="icon-btn" aria-label="Список бажань">
             <HeartIcon />
-          </button>
+          </Link>
           <Link to="/cart" className="icon-btn" aria-label={`Кошик, товарів: ${cartCount}`}>
             <CartIcon />
             <span className="icon-btn-badge">{cartCount}</span>
@@ -137,11 +140,17 @@ export default function Header({ cartCount = 0 }) {
       </div>
 
       <nav className="container header-nav" aria-label="Розділи">
-        {NAV_LINKS.map((link) => (
-          <a key={link} href="#" className="nav-pill">
-            {link}
-          </a>
-        ))}
+        {NAV_LINKS.map((link) =>
+          NAV_ROUTES[link] ? (
+            <Link key={link} to={NAV_ROUTES[link]} className="nav-pill">
+              {link}
+            </Link>
+          ) : (
+            <a key={link} href="#" className="nav-pill">
+              {link}
+            </a>
+          )
+        )}
       </nav>
     </header>
   );

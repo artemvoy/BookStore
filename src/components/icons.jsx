@@ -129,3 +129,42 @@ export const YoutubeIcon = social(
 export const InstagramIcon = social(
   'M14 7.5c-1.8 0-2 0-2.7.1-2.6.1-4.1 1.6-4.2 4.2v5.4c.1 2.6 1.6 4.1 4.2 4.2h5.4c2.6-.1 4.1-1.6 4.2-4.2v-5.4c-.1-2.6-1.6-4.1-4.2-4.2zm0 1.2h2.6c1.9.1 2.8 1 2.9 2.9v4.8c-.1 1.9-1 2.8-2.9 2.9h-5.2c-1.9-.1-2.8-1-2.9-2.9v-4.8c.1-1.9 1-2.8 2.9-2.9zm0 2a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6m0 5.4a2.1 2.1 0 1 1 0-4.2 2.1 2.1 0 0 1 0 4.2m3.4-6.3a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6'
 );
+
+// Personal cabinet menu
+export const TruckIcon = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+    <path d="M3 6h11v10H3zM14 10h4l3 3v3h-7" />
+    <circle cx="7" cy="17.5" r="1.8" />
+    <circle cx="17.5" cy="17.5" r="1.8" />
+  </svg>
+);
+
+export const BookIcon = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+    <path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM4 17a2 2 0 0 1 2-2h12M9 7h5" />
+  </svg>
+);
+
+export const GiftIcon = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+    <path d="M4 9h16v4H4zM5 13h14v8H5zM12 9v12M12 9C10 4 6 5 7.5 7.5 8.3 8.8 12 9 12 9Zm0 0c2-5 6-4 4.5-1.5C15.7 8.8 12 9 12 9Z" />
+  </svg>
+);
+
+export const LogoutIcon = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+    <path d="M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8M10 12h10M17 9l3 3-3 3" />
+  </svg>
+);
+
+export const EditIcon = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+    <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
+  </svg>
+);
+
+export const CheckIcon = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </svg>
+);

@@ -7,7 +7,13 @@ import AuthorPage from './pages/AuthorPage.jsx';
 import CartPage from './pages/CartPage.jsx';
 import CheckoutPage from './pages/CheckoutPage.jsx';
 import OrderSuccess from './pages/OrderSuccess.jsx';
-import Profile from './pages/Profile.jsx';
+import AccountLayout from './pages/account/AccountLayout.jsx';
+import WishlistPage from './pages/WishlistPage.jsx';
+import { PROMOTION } from './data/promotions.js';
+import MyData from './pages/account/MyData.jsx';
+import OrdersSection from './pages/account/OrdersSection.jsx';
+import AddressesSection from './pages/account/AddressesSection.jsx';
+import EmptySection from './pages/account/EmptySection.jsx';
 import Admin from './pages/admin/Admin.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
 import ConfirmEmail from './pages/ConfirmEmail.jsx';
@@ -22,12 +28,26 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/catalog" element={<Catalog />} />
         <Route path="/catalog/:slug" element={<Catalog />} />
+        <Route path="/promotions" element={<Catalog promo={PROMOTION} />} />
+        <Route path="/wishlist" element={<WishlistPage />} />
         <Route path="/book/:id" element={<BookPage />} />
         <Route path="/author/:id" element={<AuthorPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/order/:id" element={<OrderSuccess />} />
-        <Route path="/profile" element={<Profile />} />
+        <Route path="/profile" element={<AccountLayout />}>
+          <Route index element={<MyData />} />
+          <Route path="addresses" element={<AddressesSection />} />
+          <Route path="orders" element={<OrdersSection />} />
+          <Route
+            path="ebooks"
+            element={<EmptySection title="Електронні книги" text="У вас ще немає електронних книг. Придбані е-книги з'являться тут." />}
+          />
+          <Route
+            path="gift-cards"
+            element={<EmptySection title="Подарункові картки" text="У вас ще немає подарункових карток." />}
+          />
+        </Route>
         <Route path="/admin" element={<Admin />} />
       </Route>
       <Route path="/sign-in" element={<SignIn />} />

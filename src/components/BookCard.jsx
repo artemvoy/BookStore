@@ -1,11 +1,12 @@
-import { useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
+import useWishlist from '../useWishlist.js';
 import BookCover from './BookCover.jsx';
 import { CartIcon, HeartIcon, StarIcon } from './icons.jsx';
 
 export default function BookCard({ book }) {
   const { addToCart } = useOutletContext() ?? {};
-  const [liked, setLiked] = useState(false);
+  const wishlist = useWishlist();
+  const liked = wishlist.has(book.id);
 
   return (
     <article className="book-card">
@@ -14,9 +15,9 @@ export default function BookCard({ book }) {
         <button
           type="button"
           className={`book-card-like${liked ? ' is-liked' : ''}`}
-          aria-label={liked ? 'Прибрати з обраного' : 'Додати в обране'}
+          aria-label={liked ? 'Прибрати зі списку бажань' : 'Додати до списку бажань'}
           aria-pressed={liked}
-          onClick={() => setLiked((l) => !l)}
+          onClick={() => wishlist.toggle(book.id)}
         >
           <HeartIcon size={16} />
         </button>

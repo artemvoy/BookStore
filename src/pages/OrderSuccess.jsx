@@ -61,7 +61,7 @@ export default function OrderSuccess() {
         <nav className="breadcrumbs" aria-label="Навігація">
           <Link to="/">Головна</Link>
           <ChevronRight size={14} />
-          <Link to="/profile#orders">Мої замовлення</Link>
+          <Link to="/profile/orders">Мої замовлення</Link>
           <ChevronRight size={14} />
           <span aria-current="page">Замовлення №{id}</span>
         </nav>
@@ -72,7 +72,7 @@ export default function OrderSuccess() {
         {order && <OrderCard order={order} />}
         {order && (
           <p className="order-page-links">
-            <Link to="/profile#orders">Усі мої замовлення</Link>
+            <Link to="/profile/orders">Усі мої замовлення</Link>
           </p>
         )}
       </div>

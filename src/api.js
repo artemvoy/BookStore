@@ -219,18 +219,26 @@ export const updateCartItem = (id, quantity) => api(`/cart/${id}`, { method: 'PU
 export const removeCartItem = (id) => api(`/cart/${id}`, { method: 'DELETE' });
 
 // The backend stores the whole delivery/contact block as one ShippingAddress string.
-// Answers { orderId, totalAmount, status }; a 409 carries data.shortages when books ran out.
+// Answers { orderId, totalAmount, status, paymentId, paymentUrl }. When books ran out: 400 with
+// data.code === 'INSUFFICIENT_STOCK' and data.shortages [{ bookId, bookTitle, requestedQuantity, availableStock }].
 export const checkout = (shippingAddress) => api('/orders/checkout', { method: 'POST', body: { shippingAddress } });
 
 // The signed-in user's orders, newest first.
 export const getOrders = () => api('/orders');
+
+// Saved delivery addresses ({ id, method, city, detail, isDefault }); one of them is the default.
+export const getAddresses = () => api('/addresses');
+export const createAddress = (address) => api('/addresses', { method: 'POST', body: address });
+export const updateAddress = (id, address) => api(`/addresses/${id}`, { method: 'PUT', body: address });
+export const deleteAddress = (id) => api(`/addresses/${id}`, { method: 'DELETE' });
+export const setDefaultAddress = (id) => api(`/addresses/${id}/default`, { method: 'POST' });
 
 // OrderStatus values from the backend and how the shop names them.
 export const ORDER_STATUS = {
   Pending: 'Прийнято, очікує обробки',
   Paid: 'Оплачено',
   Processing: 'Комплектується',
-  Shipped: 'Відправлено',
+  Shipped: 'Доставляється',
   Completed: 'Виконано',
   Cancelled: 'Скасовано',
 };

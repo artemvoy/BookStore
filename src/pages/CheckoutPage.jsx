@@ -1,29 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useOutletContext } from 'react-router-dom';
-import { checkout, getCart, removeCartItem, updateCartItem } from '../api.js';
+import { checkout, getAddresses, getCart, removeCartItem, updateCartItem } from '../api.js';
 import BookCover from '../components/BookCover.jsx';
 import CartSummary from '../components/CartSummary.jsx';
 import { ChevronRight, PlusIcon } from '../components/icons.jsx';
 import useAuth from '../useAuth.js';
 import useProfile from '../useProfile.js';
+import { CITIES, DELIVERY, deliveryById } from '../delivery.js';
 import { EMAIL_RE } from '../validation.js';
 import { EmptyCart, coverOf } from './CartPage.jsx';
 
-// Each delivery method asks for the city plus one more detail (branch, parcel locker or street address).
-const DELIVERY = [
-  { id: 'np-branch', label: 'Нова пошта (відділення)', detail: 'Номер відділення', placeholder: 'Наприклад, 12', free: true },
-  { id: 'np-locker', label: 'Нова пошта (поштомат)', detail: 'Номер поштомату', placeholder: 'Наприклад, 5341' },
-  { id: 'np-courier', label: "Нова пошта (кур'єр)", detail: 'Адреса', placeholder: 'Вулиця, будинок, квартира' },
-  { id: 'up-branch', label: 'Укрпошта (відділення)', detail: 'Індекс відділення', placeholder: 'Наприклад, 01001' },
-  { id: 'up-courier', label: "Укрпошта (кур'єр)", detail: 'Адреса', placeholder: 'Вулиця, будинок, квартира' },
-];
 
 const PAYMENT = [
   { id: 'card', label: 'Оплата карткою при отриманні' },
   { id: 'cash', label: 'Оплата готівкою при отриманні' },
 ];
 
-const CITIES = ['Київ', 'Львів', 'Харків', 'Одеса', 'Дніпро', 'Запоріжжя', 'Вінниця', 'Івано-Франківськ', 'Полтава', 'Чернігів'];
 
 const PHONE_RE = /^\d{9}$/;
 
@@ -66,22 +58,26 @@ function clearDraft() {
   }
 }
 
-// Banner listing the books the server couldn't reserve, with a one-click fix for each.
-function StockProblems({ shortages, items, busy, onFix }) {
+// What the backend's INSUFFICIENT_STOCK shortage says about one cart line (agreed format:
+// { bookId, bookTitle, requestedQuantity, availableStock }).
+const shortageText = (s) => (s.availableStock > 0 ? `Доступно лише ${s.availableStock} шт.` : 'Немає в наявності');
+
+// Banner with the server's message and a one-click fix for each book that ran out.
+function StockProblems({ message, shortages, items, busy, onFix }) {
   return (
     <div className="stock-problems" role="alert">
-      <p className="stock-problems-title">Замовлення не оформлено: деяких книжок не вистачає на складі.</p>
+      <p className="stock-problems-title">{message}</p>
       <ul>
         {shortages.map((s) => {
-          const inCart = items.some((i) => i.id === s.cartItemId);
+          const inCart = items.some((i) => i.bookId === s.bookId);
           return (
-            <li key={s.cartItemId}>
+            <li key={s.bookId}>
               <span>
-                «{s.bookTitle}»: у кошику {s.requested} шт., {s.available > 0 ? `на складі лише ${s.available} шт.` : 'немає в наявності'}
+                «{s.bookTitle}»: у кошику {s.requestedQuantity} шт. {shortageText(s)}
               </span>
               {inCart && (
                 <button type="button" className="btn-outline-accent btn-small" disabled={busy} onClick={() => onFix(s)}>
-                  {s.available > 0 ? `Залишити ${s.available} шт.` : 'Прибрати із замовлення'}
+                  {s.availableStock > 0 ? `Оновити до ${s.availableStock} шт.` : 'Видалити з кошика'}
                 </button>
               )}
             </li>
@@ -167,11 +163,34 @@ export default function CheckoutPage() {
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [sending, setSending] = useState(false);
-  // Lines the server refused (409 from checkout), keyed by cart item id.
+  // Books the server refused (400 with code INSUFFICIENT_STOCK), matched to cart lines by bookId.
   const [shortages, setShortages] = useState([]);
   const [fixing, setFixing] = useState(false);
 
   const loadCart = () => getCart().then(setItems).catch(() => setItems([]));
+  const [addresses, setAddresses] = useState([]);
+
+  // Saved addresses from the cabinet: the default one fills an untouched delivery block.
+  useEffect(() => {
+    if (!loggedIn) return;
+    getAddresses()
+      .then((list) => {
+        setAddresses(list);
+        const preferred = list.find((a) => a.isDefault) ?? list[0];
+        if (preferred)
+          setForm((f) =>
+            f.city || f.detail ? f : { ...f, delivery: preferred.method, city: preferred.city, detail: preferred.detail }
+          );
+      })
+      .catch(() => {});
+  }, [loggedIn]);
+
+  const applyAddress = (id) => {
+    const a = addresses.find((x) => String(x.id) === id);
+    if (!a) return;
+    setForm((f) => ({ ...f, delivery: a.method, city: a.city, detail: a.detail }));
+    setErrors((errs) => ({ ...errs, city: undefined, detail: undefined }));
+  };
 
   useEffect(() => {
     if (loggedIn) loadCart();
@@ -199,7 +218,7 @@ export default function CheckoutPage() {
   };
   const update = (name) => (e) => set(name, e.target.value);
 
-  const delivery = DELIVERY.find((d) => d.id === form.delivery);
+  const delivery = deliveryById(form.delivery);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -226,10 +245,10 @@ export default function CheckoutPage() {
       refreshCart();
       navigate(`/order/${orderId}`, { replace: true, state: { justPlaced: true, cover: coverOf(items[0]) } });
     } catch (err) {
-      if (err.status === 409 && err.data?.shortages?.length) {
+      if (err.data?.code === 'INSUFFICIENT_STOCK' && err.data.shortages?.length) {
         // Nothing was ordered and the cart is untouched; show what ran out with fresh stock numbers.
         setShortages(err.data.shortages);
-        setServerError(err.message);
+        setServerError(err.data.message);
         await loadCart();
         document.querySelector('.stock-problems')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } else {
@@ -242,9 +261,12 @@ export default function CheckoutPage() {
   const fixShortage = async (shortage) => {
     setFixing(true);
     try {
-      if (shortage.available > 0) await updateCartItem(shortage.cartItemId, shortage.available);
-      else await removeCartItem(shortage.cartItemId);
-      const left = shortages.filter((s) => s.cartItemId !== shortage.cartItemId);
+      const line = items.find((i) => i.bookId === shortage.bookId);
+      if (line) {
+        if (shortage.availableStock > 0) await updateCartItem(line.id, shortage.availableStock);
+        else await removeCartItem(line.id);
+      }
+      const left = shortages.filter((s) => s.bookId !== shortage.bookId);
       setShortages(left);
       if (left.length === 0) setServerError('');
       await loadCart();
@@ -256,7 +278,7 @@ export default function CheckoutPage() {
     }
   };
 
-  const shortageOf = (item) => shortages.find((s) => s.cartItemId === item.id);
+  const shortageOf = (item) => shortages.find((s) => s.bookId === item.bookId);
 
   let body;
   if (!items) body = <p className="catalog-empty">Завантаження…</p>;
@@ -273,7 +295,7 @@ export default function CheckoutPage() {
               </Link>
             </div>
             {shortages.length > 0 && (
-              <StockProblems shortages={shortages} items={items} busy={fixing} onFix={fixShortage} />
+              <StockProblems message={serverError} shortages={shortages} items={items} busy={fixing} onFix={fixShortage} />
             )}
             <ul className="cart-lines">
               {items.map((item) => (
@@ -290,7 +312,7 @@ export default function CheckoutPage() {
                     <p className="cart-line-qty">{item.quantity} шт</p>
                     {shortageOf(item) && (
                       <p className="form-status form-status--error">
-                        {shortageOf(item).available > 0 ? `На складі лише ${shortageOf(item).available} шт.` : 'Немає в наявності'}
+                        {shortageText(shortageOf(item))}
                       </p>
                     )}
                   </div>
@@ -332,6 +354,21 @@ export default function CheckoutPage() {
             </div>
 
             <h2 className="cart-panel-title checkout-subtitle">Доставка</h2>
+            {addresses.length > 1 && (
+              <label className="checkout-field checkout-saved">
+                <span>Збережені адреси</span>
+                <select defaultValue="" onChange={(e) => applyAddress(e.target.value)}>
+                  <option value="" disabled>
+                    Оберіть адресу з кабінету
+                  </option>
+                  {addresses.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {deliveryById(a.method).label}, {a.city}, {a.detail}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="checkout-radios">
               {DELIVERY.map((d) => (
                 <div key={d.id} className="checkout-option">

@@ -8,10 +8,12 @@ import Reviews from '../components/Reviews.jsx';
 import SectionHeader from '../components/SectionHeader.jsx';
 import Stars from '../components/Stars.jsx';
 import { ChevronRight, HeartIcon } from '../components/icons.jsx';
+import useWishlist from '../useWishlist.js';
 
 function BuyBox({ book }) {
   const { addToCart } = useOutletContext();
-  const [liked, setLiked] = useState(false);
+  const wishlist = useWishlist();
+  const liked = wishlist.has(book.id);
   const [status, setStatus] = useState(null);
   const inStock = book.stock > 0;
 
@@ -33,9 +35,9 @@ function BuyBox({ book }) {
         <button
           type="button"
           className={`buy-box-like${liked ? ' is-liked' : ''}`}
-          aria-label={liked ? 'Прибрати з обраного' : 'Додати в обране'}
+          aria-label={liked ? 'Прибрати зі списку бажань' : 'Додати до списку бажань'}
           aria-pressed={liked}
-          onClick={() => setLiked((l) => !l)}
+          onClick={() => wishlist.toggle(book.id)}
         >
           <HeartIcon size={18} />
         </button>
