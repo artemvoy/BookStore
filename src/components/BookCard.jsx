@@ -2,6 +2,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import useWishlist from '../useWishlist.js';
 import BookCover from './BookCover.jsx';
 import { CartIcon, HeartIcon, StarIcon } from './icons.jsx';
+import { FEATURES } from '../features.js';
 
 export default function BookCard({ book }) {
   const { addToCart } = useOutletContext() ?? {};
@@ -11,7 +12,7 @@ export default function BookCard({ book }) {
   return (
     <article className="book-card">
       <div className="book-card-media">
-        <span className="book-card-badge">x2 YOUкоїнів</span>
+        {FEATURES.bonuses && <span className="book-card-badge">x2 YOUкоїнів</span>}
         <button
           type="button"
           className={`book-card-like${liked ? ' is-liked' : ''}`}

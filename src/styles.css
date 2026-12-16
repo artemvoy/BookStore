@@ -83,8 +83,8 @@ body {
 }
 
 .logo {
-  color: var(--color-primary);
-  margin-bottom: 8px;
+  display: block;
+  margin: 0 auto 12px;
 }
 
 .auth-title {

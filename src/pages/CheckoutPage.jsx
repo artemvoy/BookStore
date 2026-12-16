@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useOutletContext } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { checkout, getAddresses, getCart, removeCartItem, updateCartItem } from '../api.js';
 import BookCover from '../components/BookCover.jsx';
 import CartSummary from '../components/CartSummary.jsx';
@@ -9,12 +9,11 @@ import useProfile from '../useProfile.js';
 import { CITIES, DELIVERY, deliveryById } from '../delivery.js';
 import { EMAIL_RE } from '../validation.js';
 import { EmptyCart, coverOf } from './CartPage.jsx';
+import { FEATURES } from '../features.js';
 
 
-const PAYMENT = [
-  { id: 'card', label: 'Оплата карткою при отриманні' },
-  { id: 'cash', label: 'Оплата готівкою при отриманні' },
-];
+// The server takes payment only online through Stripe Checkout (POST /orders/checkout returns paymentUrl).
+const PAYMENT_LABEL = 'Оплата карткою онлайн';
 
 
 const PHONE_RE = /^\d{9}$/;
@@ -27,7 +26,6 @@ const EMPTY_FORM = {
   delivery: DELIVERY[0].id,
   city: '',
   detail: '',
-  payment: '',
 };
 
 // What the buyer typed survives a trip to the cart (e.g. after a stock problem) and a reload.
@@ -97,7 +95,6 @@ function validate(form) {
   if (!PHONE_RE.test(form.phone.replace(/\D/g, ''))) errors.phone = '9 цифр після +380';
   if (!form.city.trim()) errors.city = 'Вкажіть місто';
   if (!form.detail.trim()) errors.detail = 'Заповніть це поле';
-  if (!form.payment) errors.payment = 'Оберіть спосіб оплати';
   return errors;
 }
 
@@ -157,6 +154,7 @@ export default function CheckoutPage() {
   const loggedIn = useAuth();
   const profile = useProfile();
   const navigate = useNavigate();
+  const { state: routeState } = useLocation();
   const { refreshCart } = useOutletContext();
   const [items, setItems] = useState(null);
   const [form, setForm] = useState(readDraft);
@@ -169,26 +167,35 @@ export default function CheckoutPage() {
 
   const loadCart = () => getCart().then(setItems).catch(() => setItems([]));
   const [addresses, setAddresses] = useState([]);
+  const [addressesError, setAddressesError] = useState('');
+  const [usedAddress, setUsedAddress] = useState(null);
 
   // Saved addresses from the cabinet: the default one fills an untouched delivery block.
-  useEffect(() => {
-    if (!loggedIn) return;
+  const loadAddresses = () => {
+    setAddressesError('');
     getAddresses()
       .then((list) => {
         setAddresses(list);
         const preferred = list.find((a) => a.isDefault) ?? list[0];
         if (preferred)
-          setForm((f) =>
-            f.city || f.detail ? f : { ...f, delivery: preferred.method, city: preferred.city, detail: preferred.detail }
-          );
+          setForm((f) => {
+            if (f.city || f.detail) return f;
+            setUsedAddress(preferred);
+            return { ...f, delivery: preferred.method, city: preferred.city, detail: preferred.detail };
+          });
       })
-      .catch(() => {});
+      .catch((err) => setAddressesError(err.message));
+  };
+
+  useEffect(() => {
+    if (loggedIn) loadAddresses();
   }, [loggedIn]);
 
   const applyAddress = (id) => {
     const a = addresses.find((x) => String(x.id) === id);
     if (!a) return;
     setForm((f) => ({ ...f, delivery: a.method, city: a.city, detail: a.detail }));
+    setUsedAddress(a);
     setErrors((errs) => ({ ...errs, city: undefined, detail: undefined }));
   };
 
@@ -225,7 +232,7 @@ export default function CheckoutPage() {
     const found = validate(form);
     setErrors(found);
     if (Object.keys(found).length > 0) {
-      document.querySelector('.checkout-field.has-error input, .checkout-radios.has-error input')?.focus();
+      document.querySelector('.checkout-field.has-error input')?.focus();
       return;
     }
 
@@ -233,17 +240,19 @@ export default function CheckoutPage() {
     const address = [
       `Отримувач: ${form.firstName.trim()} ${form.lastName.trim()}, ${phone}, ${form.email.trim()}`,
       `Доставка: ${delivery.label}, м. ${form.city.trim()}, ${delivery.detail.toLowerCase()}: ${form.detail.trim()}`,
-      `Оплата: ${PAYMENT.find((p) => p.id === form.payment).label}`,
+      `Оплата: ${PAYMENT_LABEL}`,
     ].join('\n');
 
     setSending(true);
     setServerError('');
     setShortages([]);
     try {
-      const { orderId } = await checkout(address);
+      const { orderId, paymentUrl } = await checkout(address);
       clearDraft();
       refreshCart();
-      navigate(`/order/${orderId}`, { replace: true, state: { justPlaced: true, cover: coverOf(items[0]) } });
+      // With Stripe configured the backend returns its payment page; Stripe then sends the buyer to /payment/success.
+      if (paymentUrl) window.location.assign(paymentUrl);
+      else navigate(`/order/${orderId}`, { replace: true, state: { justPlaced: true, cover: coverOf(items[0]) } });
     } catch (err) {
       if (err.data?.code === 'INSUFFICIENT_STOCK' && err.data.shortages?.length) {
         // Nothing was ordered and the cart is untouched; show what ran out with fresh stock numbers.
@@ -251,6 +260,9 @@ export default function CheckoutPage() {
         setServerError(err.data.message);
         await loadCart();
         document.querySelector('.stock-problems')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (err.status >= 500 || !err.status) {
+        // E.g. the server could not open a Stripe session: nothing was ordered and the cart is untouched.
+        setServerError('Не вдалося створити оплату. Замовлення не оформлено, кошик і ваші дані збережено — спробуйте ще раз.');
       } else {
         setServerError(err.message);
       }
@@ -294,6 +306,16 @@ export default function CheckoutPage() {
                 ✎
               </Link>
             </div>
+            {routeState?.reorderSkipped?.length > 0 && (
+              <div className="stock-problems" role="status">
+                <p className="stock-problems-title">Не все вдалося повернути в кошик:</p>
+                <ul>
+                  {routeState.reorderSkipped.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {shortages.length > 0 && (
               <StockProblems message={serverError} shortages={shortages} items={items} busy={fixing} onFix={fixShortage} />
             )}
@@ -306,7 +328,7 @@ export default function CheckoutPage() {
                   <div className="cart-line-info">
                     <div className="cart-line-title">
                       <span>{item.bookTitle}</span>
-                      <span className="coins-badge">x2 YOUкоїнів</span>
+                      {FEATURES.bonuses && <span className="coins-badge">x2 YOUкоїнів</span>}
                     </div>
                     <p className="cart-line-author">{item.authorFullName}</p>
                     <p className="cart-line-qty">{item.quantity} шт</p>
@@ -354,7 +376,21 @@ export default function CheckoutPage() {
             </div>
 
             <h2 className="cart-panel-title checkout-subtitle">Доставка</h2>
-            {addresses.length > 1 && (
+            {addressesError && (
+              <div className="retry-box" role="alert">
+                <span>Не вдалося завантажити збережені адреси. Можна ввести адресу вручну.</span>
+                <button type="button" onClick={loadAddresses}>
+                  Спробувати ще раз
+                </button>
+              </div>
+            )}
+            {usedAddress && form.city === usedAddress.city && form.detail === usedAddress.detail && (
+              <p className="checkout-used-address">
+                Підставлено {usedAddress.isDefault ? 'типову ' : ''}адресу з кабінету. Її можна змінити тут або в{' '}
+                <Link to="/profile/addresses">«Моїх адресах»</Link>.
+              </p>
+            )}
+            {addresses.length > 0 && (
               <label className="checkout-field checkout-saved">
                 <span>Збережені адреси</span>
                 <select defaultValue="" onChange={(e) => applyAddress(e.target.value)}>
@@ -405,20 +441,21 @@ export default function CheckoutPage() {
             </div>
 
             <h2 className="cart-panel-title checkout-subtitle">Оплата</h2>
-            <div className={`checkout-radios${errors.payment ? ' has-error' : ''}`}>
-              {PAYMENT.map((p) => (
-                <label key={p.id} className="radio">
-                  <input type="radio" name="payment" checked={form.payment === p.id} onChange={() => set('payment', p.id)} />
-                  {p.label}
-                </label>
-              ))}
-              {errors.payment && <small className="form-status form-status--error">{errors.payment}</small>}
+            <div className="checkout-radios">
+              <label className="radio">
+                <input type="radio" name="payment" checked readOnly />
+                {PAYMENT_LABEL}
+              </label>
+              <p className="checkout-payment-note">
+                Після «Оформити замовлення» відкриється захищена сторінка оплати. Книжки резервуються за вами на 30
+                хвилин; якщо не оплатити, резерв знімається автоматично.
+              </p>
             </div>
           </section>
         </div>
 
         <div className="checkout-side">
-          <PromoCode />
+          {FEATURES.promoCodes && <PromoCode />}
           <CartSummary
             items={items}
             label="Всього товарів"

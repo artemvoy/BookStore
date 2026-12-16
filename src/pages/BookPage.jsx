@@ -7,8 +7,9 @@ import BookCover from '../components/BookCover.jsx';
 import Reviews from '../components/Reviews.jsx';
 import SectionHeader from '../components/SectionHeader.jsx';
 import Stars from '../components/Stars.jsx';
-import { ChevronRight, HeartIcon } from '../components/icons.jsx';
+import { CardIcon, ChevronRight, HeartIcon, TruckIcon } from '../components/icons.jsx';
 import useWishlist from '../useWishlist.js';
+import { FEATURES } from '../features.js';
 
 function BuyBox({ book }) {
   const { addToCart } = useOutletContext();
@@ -42,9 +43,11 @@ function BuyBox({ book }) {
           <HeartIcon size={18} />
         </button>
       </div>
-      <p className="coins-note">
-        На ваш рахунок буде нараховано <strong>+{coinsFor(1)} YOUкоїнів</strong>
-      </p>
+      {FEATURES.bonuses && (
+        <p className="coins-note">
+          На ваш рахунок буде нараховано <strong>+{coinsFor(1)} YOUкоїнів</strong>
+        </p>
+      )}
       <div className="buy-box-price">
         <span>Ціна:</span>
         <strong>{book.price} грн</strong>
@@ -64,11 +67,11 @@ function BuyBox({ book }) {
       )}
       <dl className="buy-box-info">
         <div>
-          <dt>Доставка</dt>
+          <dt><TruckIcon /> Доставка</dt>
           <dd>Від 0 грн</dd>
         </div>
         <div>
-          <dt>Оплата</dt>
+          <dt><CardIcon /> Оплата</dt>
           <dd>Післяплата карткою</dd>
         </div>
       </dl>
@@ -160,7 +163,7 @@ export default function BookPage() {
     const message = {
       loading: 'Завантаження…',
       missing: 'Книгу не знайдено.',
-      error: 'Не вдалося завантажити книгу. Перевірте, чи запущений сервер.',
+      error: 'Не вдалося завантажити книгу. Спробуйте оновити сторінку пізніше.',
     }[status];
     return (
       <div className="book-page">

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import BookCard from '../components/BookCard.jsx';
 import Pagination from '../components/Pagination.jsx';
+import RichText from '../components/RichText.jsx';
 import { ChevronDown, ChevronRight, CloseIcon, FilterIcon, SearchIcon } from '../components/icons.jsx';
 import { getAuthors, getBooks, getPriceRange } from '../api.js';
 import useCategories from '../useCategories.js';
@@ -205,6 +206,7 @@ export default function Catalog({ promo }) {
   const [authors, setAuthors] = useState([]);
   const [result, setResult] = useState({ items: [], totalItems: 0, totalPages: 0 });
   const [status, setStatus] = useState('loading');
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     getAuthors()
@@ -245,7 +247,7 @@ export default function Catalog({ promo }) {
     return () => {
       alive = false;
     };
-  }, [categoryId, authorId, query, sort, minPrice, maxPrice, page]);
+  }, [categoryId, authorId, query, sort, minPrice, maxPrice, page, retry]);
 
   // Changing any filter goes back to page 1; `null` removes the parameter.
   const setFilters = (changes) => {
@@ -291,7 +293,11 @@ export default function Catalog({ promo }) {
           <span aria-current="page">{title}</span>
         </nav>
         <h1 className="page-title">{title}</h1>
-        {promo && !query && <p className="promo-intro">{promo.text}</p>}
+        {promo && !query && (
+          <p className="promo-intro">
+            <RichText text={promo.text} />
+          </p>
+        )}
 
         <div className="catalog-layout">
           <aside className={`filters${filtersOpen ? ' is-open' : ''}`} aria-label="Фільтри">
@@ -355,7 +361,12 @@ export default function Catalog({ promo }) {
             </div>
 
             {status === 'error' ? (
-              <p className="catalog-empty">Не вдалося завантажити книги. Перевірте, чи запущений сервер.</p>
+              <div className="catalog-empty">
+                <p>Не вдалося завантажити книги. Спробуйте ще раз трохи пізніше.</p>
+                <button type="button" className="btn-outline-accent" onClick={() => setRetry((n) => n + 1)}>
+                  Спробувати ще раз
+                </button>
+              </div>
             ) : status === 'loading' && books.length === 0 ? (
               <p className="catalog-empty">Завантаження…</p>
             ) : books.length === 0 ? (

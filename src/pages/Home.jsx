@@ -50,12 +50,12 @@ function Hero() {
   );
 }
 
-function BookRow({ title, books, glow = false }) {
+function BookRow({ title, linkLabel, books, glow = false }) {
   if (books.length === 0) return null;
   return (
     <section className={`section${glow ? ' section--glow' : ''}`}>
       <div className="container">
-        <SectionHeader title={title} />
+        <SectionHeader title={title} linkLabel={linkLabel} />
         <div className="book-row">
           {books.map((book) => (
             <BookCard key={book.id} book={book} />
@@ -119,9 +119,9 @@ function Promos() {
             <div className="promo-image" aria-hidden="true" />
             <h3 className="promo-title">{p.title}</h3>
             <p className="promo-text">{p.text}</p>
-            <a href="#" className="btn-outline-accent btn-block">
+            <Link to="/promotions" className="btn-outline-accent btn-block">
               Детальніше <ChevronRight size={14} />
-            </a>
+            </Link>
           </article>
         ))}
       </div>
@@ -134,7 +134,7 @@ function NewYear({ books }) {
   return (
     <section className="section">
       <div className="container">
-        <SectionHeader title="Новорічні" />
+        <SectionHeader title="Новорічні" linkLabel="Усі новорічні" />
         <div className="book-row book-row--featured">
           <div className="featured-image" aria-hidden="true" />
           {books.map((book) => (
@@ -219,14 +219,14 @@ export default function Home() {
   return (
     <>
       <Hero />
-      <BookRow title="Новинки" books={books.slice(0, 5)} glow />
+      <BookRow title="Новинки" linkLabel="Усі новинки" books={books.slice(0, 5)} glow />
       <RomanceBanner />
       <Collections />
       <Promos />
-      <BookRow title="Хіт продажу" books={books.slice(5, 10)} />
+      <BookRow title="Хіт продажу" linkLabel="Усі хіти продажу" books={books.slice(5, 10)} />
       <NewYear books={books.slice(15, 18)} />
       <AuthorBanner />
-      <BookRow title="Анонси" books={books.slice(10, 15)} />
+      <BookRow title="Анонси" linkLabel="Усі анонси" books={books.slice(10, 15)} />
       <Faq />
     </>
   );

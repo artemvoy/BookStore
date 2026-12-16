@@ -108,7 +108,7 @@ export const MailIcon = ({ size = 18 }) => (
 );
 
 const social = (d) =>
-  function SocialIcon({ size = 28 }) {
+  function SocialIcon({ size = 40 }) {
     return (
       <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
         <rect width="28" height="28" rx="5" fill="#fff" />
@@ -166,5 +166,25 @@ export const EditIcon = ({ size = 16 }) => (
 export const CheckIcon = ({ size = 16 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </svg>
+);
+
+export const CameraIcon = ({ size = 22 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+    <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" />
+    <circle cx="12" cy="13.5" r="3.5" />
+  </svg>
+);
+
+export const CalendarIcon = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+    <path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM4 10h16M8 3v4M16 3v4" />
+  </svg>
+);
+
+export const CardIcon = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3 10h18M7 15h4" />
   </svg>
 );

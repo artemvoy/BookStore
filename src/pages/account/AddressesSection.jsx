@@ -79,7 +79,7 @@ function AddressDialog({ address, onSaved, onClose }) {
 
         {error && (
           <p className="form-status form-status--error" role="alert">
-            {error}
+            {error} Дані у формі збережено — натисніть «{address ? 'Зберегти' : 'Додати'}» ще раз.
           </p>
         )}
         <button type="submit" className="btn" disabled={!filled || saving}>
@@ -94,27 +94,32 @@ function AddressDialog({ address, onSaved, onClose }) {
 export default function AddressesSection() {
   const [addresses, setAddresses] = useState(null);
   const [editing, setEditing] = useState(null); // null = closed, {} = new, address = edit
-  const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  // A failed action keeps what it was, so "Спробувати ще раз" repeats exactly that request.
+  const [failed, setFailed] = useState(null); // { text, retry }
+  const [busy, setBusy] = useState(false);
 
-  const load = () =>
-    getAddresses()
+  const load = () => {
+    setLoadError('');
+    return getAddresses()
       .then(setAddresses)
-      .catch((err) => {
-        setAddresses([]);
-        setError(err.message);
-      });
+      .catch((err) => setLoadError(err.message));
+  };
 
   useEffect(() => {
     load();
   }, []);
 
-  const run = async (action) => {
-    setError('');
+  const run = async (what, action) => {
+    setFailed(null);
+    setBusy(true);
     try {
       await action();
       await load();
     } catch (err) {
-      setError(err.message);
+      setFailed({ text: `${what}: ${err.message}`, retry: () => run(what, action) });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -127,19 +132,32 @@ export default function AddressesSection() {
         </button>
       </header>
 
-      {error && (
-        <p className="form-status form-status--error" role="alert">
-          {error}
-        </p>
+      {failed && (
+        <div className="retry-box" role="alert">
+          <span>{failed.text}</span>
+          <button type="button" disabled={busy} onClick={failed.retry}>
+            Спробувати ще раз
+          </button>
+        </div>
       )}
-      {!addresses && <p className="account-empty">Завантаження…</p>}
+      {loadError && (
+        <div className="retry-box" role="alert">
+          <span>Не вдалося завантажити адреси: {loadError}</span>
+          <button type="button" onClick={load}>
+            Спробувати ще раз
+          </button>
+        </div>
+      )}
+      {!addresses && !loadError && <p className="account-empty">Завантаження…</p>}
       {addresses?.length === 0 && (
         <p className="account-empty">Ви ще не додали жодної адреси. Додайте її, щоб швидше оформлювати замовлення.</p>
       )}
 
       {addresses?.length > 0 && (
         <>
-          <p className="account-hint">Виберіть адресу за замовчуванням:</p>
+          <p className="account-hint">
+            Виберіть адресу за замовчуванням:
+          </p>
           <ul className="address-list">
             {addresses.map((a) => {
               const method = deliveryById(a.method);
@@ -151,7 +169,8 @@ export default function AddressesSection() {
                         type="radio"
                         name="default-address"
                         checked={a.isDefault}
-                        onChange={() => run(() => setDefaultAddress(a.id))}
+                        disabled={busy}
+                        onChange={() => run('Не вдалося зробити адресу типовою', () => setDefaultAddress(a.id))}
                       />
                       {method.label}
                     </label>
@@ -163,7 +182,11 @@ export default function AddressesSection() {
                         type="button"
                         className="address-delete"
                         aria-label="Видалити адресу"
-                        onClick={() => window.confirm('Видалити цю адресу?') && run(() => deleteAddress(a.id))}
+                        disabled={busy}
+                        onClick={() =>
+                          window.confirm('Видалити цю адресу?') &&
+                          run('Не вдалося видалити адресу', () => deleteAddress(a.id))
+                        }
                       >
                         <CloseIcon size={16} />
                       </button>

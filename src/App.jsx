@@ -9,7 +9,12 @@ import CheckoutPage from './pages/CheckoutPage.jsx';
 import OrderSuccess from './pages/OrderSuccess.jsx';
 import AccountLayout from './pages/account/AccountLayout.jsx';
 import WishlistPage from './pages/WishlistPage.jsx';
-import { PROMOTION } from './data/promotions.js';
+import GiftCardsPage from './pages/GiftCardsPage.jsx';
+import AuthorsPage from './pages/AuthorsPage.jsx';
+import GiftCardsSection from './pages/account/GiftCardsSection.jsx';
+import { PaymentCancel, PaymentSuccess } from './pages/PaymentResult.jsx';
+import { FEATURES } from './features.js';
+import { PromotionPage, PromotionsList } from './pages/PromotionsPage.jsx';
 import MyData from './pages/account/MyData.jsx';
 import OrdersSection from './pages/account/OrdersSection.jsx';
 import AddressesSection from './pages/account/AddressesSection.jsx';
@@ -28,8 +33,13 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/catalog" element={<Catalog />} />
         <Route path="/catalog/:slug" element={<Catalog />} />
-        <Route path="/promotions" element={<Catalog promo={PROMOTION} />} />
+        <Route path="/promotions" element={<PromotionsList />} />
+        <Route path="/promotions/:slug" element={<PromotionPage />} />
         <Route path="/wishlist" element={<WishlistPage />} />
+        {FEATURES.giftCards && <Route path="/gift-cards" element={<GiftCardsPage />} />}
+        <Route path="/authors" element={<AuthorsPage />} />
+        <Route path="/payment/success" element={<PaymentSuccess />} />
+        <Route path="/payment/cancel" element={<PaymentCancel />} />
         <Route path="/book/:id" element={<BookPage />} />
         <Route path="/author/:id" element={<AuthorPage />} />
         <Route path="/cart" element={<CartPage />} />
@@ -39,14 +49,13 @@ export default function App() {
           <Route index element={<MyData />} />
           <Route path="addresses" element={<AddressesSection />} />
           <Route path="orders" element={<OrdersSection />} />
-          <Route
-            path="ebooks"
-            element={<EmptySection title="Електронні книги" text="У вас ще немає електронних книг. Придбані е-книги з'являться тут." />}
-          />
-          <Route
-            path="gift-cards"
-            element={<EmptySection title="Подарункові картки" text="У вас ще немає подарункових карток." />}
-          />
+          {FEATURES.ebooks && (
+            <Route
+              path="ebooks"
+              element={<EmptySection title="Електронні книги" text="У вас ще немає електронних книг. Придбані е-книги з'являться тут." />}
+            />
+          )}
+          {FEATURES.giftCards && <Route path="gift-cards" element={<GiftCardsSection />} />}
         </Route>
         <Route path="/admin" element={<Admin />} />
       </Route>

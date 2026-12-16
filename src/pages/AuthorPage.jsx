@@ -61,7 +61,7 @@ export default function AuthorPage() {
         <nav className="breadcrumbs" aria-label="Навігація">
           <Link to="/">Головна</Link>
           <ChevronRight size={14} />
-          <Link to="/catalog">Автори</Link>
+          <Link to="/authors">Автори</Link>
           <ChevronRight size={14} />
           <span aria-current="page">{name}</span>
         </nav>

@@ -5,7 +5,7 @@ import LogoMark from '../LogoMark.jsx';
 export default function BrandLogo({ light = false }) {
   return (
     <Link to="/" className={`brand${light ? ' brand--light' : ''}`} aria-label="ЧитаYou — на головну">
-      <LogoMark width={72} />
+      <LogoMark width={light ? 120 : 72} />
     </Link>
   );
 }

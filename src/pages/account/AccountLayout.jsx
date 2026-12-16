@@ -1,25 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet, useNavigate, useOutletContext } from 'react-router-dom';
 import { coinsFor, getOrders, getProfile, logout } from '../../api.js';
 import Modal from '../../components/Modal.jsx';
 import {
   BookIcon,
   ChevronRight,
   GiftIcon,
-  LogoutIcon,
   PinIcon,
   TruckIcon,
   UserIcon,
 } from '../../components/icons.jsx';
 import useAuth from '../../useAuth.js';
+import { FEATURES } from '../../features.js';
 
 const MENU = [
   { to: '/profile', label: 'Мої дані', Icon: UserIcon, end: true },
   { to: '/profile/addresses', label: 'Мої адреси', Icon: PinIcon },
   { to: '/profile/orders', label: 'Замовлення', Icon: TruckIcon },
-  { to: '/profile/ebooks', label: 'Електронні книги', Icon: BookIcon },
-  { to: '/profile/gift-cards', label: 'Подарункові картки', Icon: GiftIcon },
-];
+  FEATURES.ebooks && { to: '/profile/ebooks', label: 'Електронні книги', Icon: BookIcon },
+  FEATURES.giftCards && { to: '/profile/gift-cards', label: 'Подарункові картки', Icon: GiftIcon },
+].filter(Boolean);
 
 // Bonus balance: every ordered book earns coinsFor(1); cancelled orders earn nothing.
 const balanceOf = (orders) =>
@@ -55,8 +55,11 @@ function LogoutDialog({ onClose }) {
 }
 
 // Personal cabinet: profile card and menu on the left, the chosen section (nested route) on the right.
-// The sections get { profile, setProfile, orders, reloadOrders } through the outlet context.
+// The sections get { profile, setProfile, orders, reloadOrders, askLogout } through the outlet context;
+// "Вийти" lives in the "Дані користувача" panel header, as in the mockup.
 export default function AccountLayout() {
+  // Cart helpers from ShopLayout (addToCart, refreshCart) for sections that change the cart.
+  const shop = useOutletContext();
   const loggedIn = useAuth();
   const [profile, setProfile] = useState(null);
   const [orders, setOrders] = useState(null);
@@ -106,10 +109,12 @@ export default function AccountLayout() {
                   )}
                   <span className="account-user-name">{name}</span>
                 </div>
-                <p className="account-coins">
-                  <span>На вашому рахунку:</span>
-                  <strong>{orders ? balanceOf(orders) : '…'} YOUкоїнів</strong>
-                </p>
+                {FEATURES.bonuses && (
+                  <p className="account-coins">
+                    <span>На вашому рахунку:</span>
+                    <strong>{orders ? balanceOf(orders) : '…'} YOUкоїнів</strong>
+                  </p>
+                )}
               </div>
 
               <nav className="account-card account-menu" aria-label="Розділи кабінету">
@@ -119,23 +124,21 @@ export default function AccountLayout() {
                     {label}
                   </NavLink>
                 ))}
-                {profile.isAdmin && (
+                {(profile.isAdmin || profile.isAuthor) && (
                   <Link to="/admin" className="account-menu-item">
                     <span className="account-menu-admin" aria-hidden="true">
                       ★
                     </span>
-                    Адміністрування
+                    {profile.isAdmin ? 'Адміністрування' : 'Мої книги'}
                   </Link>
                 )}
-                <button type="button" className="account-menu-item" onClick={() => setLeaving(true)}>
-                  <LogoutIcon />
-                  Вийти
-                </button>
               </nav>
             </aside>
 
             <div className="account-content">
-              <Outlet context={{ profile, setProfile, orders, reloadOrders }} />
+              <Outlet
+                context={{ ...shop, profile, setProfile, orders, reloadOrders, askLogout: () => setLeaving(true) }}
+              />
             </div>
           </div>
         )}

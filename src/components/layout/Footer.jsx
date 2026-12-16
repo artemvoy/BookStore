@@ -97,6 +97,7 @@ function Subscribe() {
 }
 
 const GENERAL = ['Видавництва', 'Відгуки', 'Події', 'Автори', 'Розпродаж'];
+const GENERAL_ROUTES = { Автори: '/authors', Розпродаж: '/promotions' };
 const CATALOG = [
   'Новинки',
   'Дитяча література',
@@ -120,7 +121,7 @@ export default function Footer() {
             <BrandLogo light />
             <ul className="footer-links">
               <li><a href="#">Про нас</a></li>
-              <li><a href="#">Книги</a></li>
+              <li><Link to="/catalog">Книги</Link></li>
               <li><a href="#">Оплата та Доставка</a></li>
             </ul>
             <div className="footer-social">
@@ -135,7 +136,7 @@ export default function Footer() {
             <h3 className="footer-heading">Загальне</h3>
             <ul className="footer-links">
               {GENERAL.map((l) => (
-                <li key={l}><a href="#">{l}</a></li>
+                <li key={l}>{GENERAL_ROUTES[l] ? <Link to={GENERAL_ROUTES[l]}>{l}</Link> : <a href="#">{l}</a>}</li>
               ))}
             </ul>
           </div>

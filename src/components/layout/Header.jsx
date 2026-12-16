@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import BrandLogo from './BrandLogo.jsx';
 import { NAV_LINKS } from '../../data/shop.js';
 
 // Nav pills that already have a page; the rest stay placeholders.
-const NAV_ROUTES = { Акції: '/promotions', 'Подарункові картки': '/profile/gift-cards' };
+const NAV_ROUTES = {
+  Акції: '/promotions',
+  ...(FEATURES.giftCards && { 'Подарункові картки': '/gift-cards' }),
+  Автори: '/authors',
+};
 import useAuth from '../../useAuth.js';
 import useProfile from '../../useProfile.js';
 import useCategories from '../../useCategories.js';
 import { CartIcon, ChevronRight, HeartIcon, MenuIcon, PhoneIcon, SearchIcon, UserIcon } from '../icons.jsx';
+import { FEATURES } from '../../features.js';
 
 function CatalogMenu({ onClose }) {
   const categories = useCategories();
@@ -121,9 +126,9 @@ export default function Header({ cartCount = 0 }) {
         </div>
 
         <div className="header-actions">
-          {profile?.isAdmin && (
+          {(profile?.isAdmin || profile?.isAuthor) && (
             <Link to="/admin" className="header-admin">
-              Адмін
+              {profile.isAdmin ? 'Адмін' : 'Мої книги'}
             </Link>
           )}
           <Link to={loggedIn ? '/profile' : '/sign-in'} className="icon-btn" aria-label="Особистий кабінет">
@@ -142,9 +147,9 @@ export default function Header({ cartCount = 0 }) {
       <nav className="container header-nav" aria-label="Розділи">
         {NAV_LINKS.map((link) =>
           NAV_ROUTES[link] ? (
-            <Link key={link} to={NAV_ROUTES[link]} className="nav-pill">
+            <NavLink key={link} to={NAV_ROUTES[link]} className="nav-pill">
               {link}
-            </Link>
+            </NavLink>
           ) : (
             <a key={link} href="#" className="nav-pill">
               {link}

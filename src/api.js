@@ -60,7 +60,7 @@ async function refresh() {
   return true;
 }
 
-const UNREACHABLE = 'Сервер недоступний. Перевірте, чи запущений бекенд.';
+const UNREACHABLE = 'Сервер магазину зараз недоступний. Спробуйте пізніше.';
 
 // The backend answers in English; these are the messages a visitor can actually see.
 const MESSAGES = {
@@ -92,6 +92,11 @@ export async function api(path, options) {
   } catch {
     data = text;
   }
+
+  // An HTML page instead of JSON means the request never reached the API (e.g. a static host answering
+  // 404/405 for /api when VITE_API_URL is missing): report it as unreachable, never show the page's markup.
+  const looksLikeHtml = typeof data === 'string' && /^\s*</.test(data);
+  if (looksLikeHtml) throw Object.assign(new Error(UNREACHABLE), { status: 0, unreachable: true });
 
   if (!res.ok) {
     // The Vite proxy answers an empty 5xx when nothing listens on the backend port.
@@ -154,7 +159,8 @@ export async function logout() {
 
 export const getProfile = async () => {
   const profile = await api('/account/me');
-  return { ...profile, isAdmin: profile.role === 'Admin' };
+  // Author: a writer who manages only their own books (see BooksTab "mine"); the role is set by an admin.
+  return { ...profile, isAdmin: profile.role === 'Admin', isAuthor: profile.role === 'Author' };
 };
 
 export async function uploadAvatar(file) {
@@ -166,6 +172,14 @@ export async function uploadAvatar(file) {
 export const deleteAvatar = () => api('/account/avatar', { method: 'DELETE' });
 
 export const subscribe = (email) => api('/newsletter/subscribe', { method: 'POST', body: { email } });
+
+// Gift cards (page /gift-cards and the cabinet). Expected backend contract, not implemented on the server yet:
+//   POST /api/gift-cards { recipientName, recipientEmail, amount, design, message, sendDate }
+//        -> { id, code, amount, status, paymentUrl? }   (paymentUrl: Stripe page to pay for the card)
+//   GET  /api/gift-cards -> [{ id, code, recipientName, recipientEmail, amount, design, message, sendDate, status, expiresAt }]
+// Until then the server answers 404, which the pages show as "not available yet".
+export const createGiftCard = (card) => api('/gift-cards', { method: 'POST', body: card });
+export const getGiftCards = () => api('/gift-cards');
 
 export const updateProfile = (profile) => api('/account/me', { method: 'PUT', body: profile });
 
@@ -182,6 +196,8 @@ export const toBook = (b) => ({
   description: b.description,
   author: b.authorFullName,
   authorId: b.authorId,
+  // The account behind the author profile: an Author may edit only books where this is their own id.
+  authorUserId: b.authorUserId ?? null,
   category: b.categoryName,
   categoryId: b.categoryId,
   price: b.price,
@@ -205,6 +221,9 @@ export async function getBooks({ page = 1, pageSize = 12, ...filters } = {}) {
 
 export const getBook = async (id) => toBook(await api(`/books/${id}`));
 
+// Books of the signed-in Author (all of them, no paging), newest first.
+export const getMyBooks = async () => (await api('/books/my')).map(toBook);
+
 export const getCategories = () => api('/categories');
 
 export const getAuthors = () => api('/authors');
@@ -226,6 +245,13 @@ export const checkout = (shippingAddress) => api('/orders/checkout', { method: '
 // The signed-in user's orders, newest first.
 export const getOrders = () => api('/orders');
 
+// After Stripe: the backend checks the session and marks the order Paid.
+export const confirmPayment = (orderId, sessionId) =>
+  api(`/orders/${orderId}/confirm-payment`, { method: 'POST', body: { sessionId } });
+
+// Pending orders only; the backend returns the reserved books to stock.
+export const cancelOrder = (orderId) => api(`/orders/${orderId}/cancel`, { method: 'POST' });
+
 // Saved delivery addresses ({ id, method, city, detail, isDefault }); one of them is the default.
 export const getAddresses = () => api('/addresses');
 export const createAddress = (address) => api('/addresses', { method: 'POST', body: address });
@@ -235,11 +261,13 @@ export const setDefaultAddress = (id) => api(`/addresses/${id}/default`, { metho
 
 // OrderStatus values from the backend and how the shop names them.
 export const ORDER_STATUS = {
-  Pending: 'Прийнято, очікує обробки',
+  Pending: 'Очікує оплати',
   Paid: 'Оплачено',
   Processing: 'Комплектується',
   Shipped: 'Доставляється',
   Completed: 'Виконано',
+  Delivered: 'Доставлено',
+  Expired: 'Час на оплату минув',
   Cancelled: 'Скасовано',
 };
 
@@ -271,7 +299,8 @@ export async function getPriceRange(filters = {}) {
   return { min: Math.floor(cheap.items[0].price), max: Math.ceil(dear.items[0].price) };
 }
 
-// Admin: catalog editing (the backend allows these only for users whose role is Admin).
+// Catalog editing. Books: Admin and Author (an Author's books get their author profile automatically);
+// categories and authors: Admin only.
 const crud = (resource) => ({
   create: (data) => api(`/${resource}`, { method: 'POST', body: data }),
   update: (id, data) => api(`/${resource}/${id}`, { method: 'PUT', body: data }),

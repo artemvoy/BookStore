@@ -5,9 +5,11 @@ export default function SectionHeader({ title, to = '/catalog', linkLabel = 'Ð£Ñ
   return (
     <div className="section-header">
       <h2 className="section-title">{title}</h2>
-      <Link to={to} className="pill-accent">
-        {linkLabel} <ChevronRight size={14} />
-      </Link>
+      {linkLabel && (
+        <Link to={to} className="pill-accent">
+          {linkLabel} <ChevronRight size={14} />
+        </Link>
+      )}
     </div>
   );
 }

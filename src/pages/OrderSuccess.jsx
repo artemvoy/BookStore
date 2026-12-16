@@ -68,7 +68,7 @@ export default function OrderSuccess() {
 
         {status === 'loading' && <p className="catalog-empty">Завантаження…</p>}
         {status === 'missing' && <p className="catalog-empty">Замовлення №{id} не знайдено у вашому акаунті.</p>}
-        {status === 'error' && <p className="catalog-empty">Не вдалося завантажити замовлення. Перевірте, чи запущений сервер.</p>}
+        {status === 'error' && <p className="catalog-empty">Не вдалося завантажити замовлення. Спробуйте оновити сторінку пізніше.</p>}
         {order && <OrderCard order={order} />}
         {order && (
           <p className="order-page-links">

@@ -25,7 +25,7 @@ const AUTHOR_FIELDS = [
   { name: 'bio', label: 'Біографія', multiline: true },
 ];
 
-// Catalog management for users listed in the backend's AdminEmails setting.
+// Catalog management. Admin: books, categories and authors. Author: only their own books ("Мої книги").
 export default function Admin() {
   const loggedIn = useAuth();
   const profile = useProfile();
@@ -34,10 +34,14 @@ export default function Admin() {
 
   if (!loggedIn) return <Navigate to="/sign-in" replace state={{ from: '/admin' }} />;
 
+  const authorOnly = profile?.isAuthor && !profile.isAdmin;
+  const title = authorOnly ? 'Мої книги' : 'Адміністрування';
+
   let body;
   if (!profile) body = <p className="catalog-empty">Завантаження…</p>;
+  else if (authorOnly) body = <BooksTab mine />;
   else if (!profile.isAdmin)
-    body = <p className="catalog-empty">Цей розділ доступний лише адміністраторам.</p>;
+    body = <p className="catalog-empty">Цей розділ доступний лише адміністраторам та авторам.</p>;
   else if (tab === 'books') body = <BooksTab />;
   else if (tab === 'categories')
     body = (
@@ -69,9 +73,9 @@ export default function Admin() {
         <nav className="breadcrumbs" aria-label="Навігація">
           <Link to="/">Головна</Link>
           <ChevronRight size={14} />
-          <span aria-current="page">Адміністрування</span>
+          <span aria-current="page">{title}</span>
         </nav>
-        <h1 className="page-title">Адміністрування</h1>
+        <h1 className="page-title">{title}</h1>
 
         {profile?.isAdmin && (
           <div className="admin-tabs" role="tablist">

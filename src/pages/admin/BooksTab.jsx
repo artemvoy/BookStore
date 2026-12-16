@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { adminBooks, getAuthors, getBooks, getCategories } from '../../api.js';
+import { adminBooks, getAuthors, getBooks, getCategories, getMyBooks } from '../../api.js';
 import BookCover from '../../components/BookCover.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import { SearchIcon } from '../../components/icons.jsx';
@@ -9,7 +9,7 @@ import AdminModal, { AdminField } from './AdminModal.jsx';
 const PAGE_SIZE = 10;
 const EMPTY = { title: '', description: '', price: '', stock: '', coverImageUrl: '', categoryId: '', authorId: '' };
 
-function validate(form) {
+function validate(form, mine) {
   const errors = {};
   if (!form.title.trim()) errors.title = 'Введіть назву';
   // The backend rejects an empty description (non-nullable string).
@@ -18,11 +18,11 @@ function validate(form) {
   if (form.stock === '' || !Number.isInteger(Number(form.stock)) || Number(form.stock) < 0)
     errors.stock = 'Ціле число, 0 або більше';
   if (!form.categoryId) errors.categoryId = 'Оберіть категорію';
-  if (!form.authorId) errors.authorId = 'Оберіть автора';
+  if (!mine && !form.authorId) errors.authorId = 'Оберіть автора';
   return errors;
 }
 
-function BookForm({ book, categories, authors, onSaved, onClose }) {
+function BookForm({ book, categories, authors, mine, onSaved, onClose }) {
   const [form, setForm] = useState(
     book
       ? {
@@ -47,7 +47,7 @@ function BookForm({ book, categories, authors, onSaved, onClose }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const found = validate(form);
+    const found = validate(form, mine);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
@@ -58,7 +58,8 @@ function BookForm({ book, categories, authors, onSaved, onClose }) {
       stockQuantity: Number(form.stock),
       coverImageUrl: form.coverImageUrl.trim() || null,
       categoryId: Number(form.categoryId),
-      authorId: Number(form.authorId),
+      // An Author's books are tied to their own author profile by the server.
+      authorId: mine ? null : Number(form.authorId),
     };
     setSaving(true);
     setServerError('');
@@ -85,16 +86,18 @@ function BookForm({ book, categories, authors, onSaved, onClose }) {
             <input value={form.title} onChange={update('title')} autoFocus />
           </AdminField>
           <div className="admin-form-row">
-            <AdminField label="Автор" error={errors.authorId}>
-              <select value={form.authorId} onChange={update('authorId')}>
-                <option value="">— оберіть —</option>
-                {authors.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.firstName} {a.lastName}
-                  </option>
-                ))}
-              </select>
-            </AdminField>
+            {!mine && (
+              <AdminField label="Автор" error={errors.authorId}>
+                <select value={form.authorId} onChange={update('authorId')}>
+                  <option value="">— оберіть —</option>
+                  {authors.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.firstName} {a.lastName}
+                    </option>
+                  ))}
+                </select>
+              </AdminField>
+            )}
             <AdminField label="Категорія" error={errors.categoryId}>
               <select value={form.categoryId} onChange={update('categoryId')}>
                 <option value="">— оберіть —</option>
@@ -139,7 +142,19 @@ function BookForm({ book, categories, authors, onSaved, onClose }) {
   );
 }
 
-export default function BooksTab() {
+// The whole catalog for an Admin; with `mine`, only the signed-in Author's books (GET /api/books/my,
+// searched and paged here because that endpoint returns the full list).
+async function loadMine(term, page) {
+  const needle = term.toLowerCase();
+  const all = (await getMyBooks()).filter((b) => !needle || b.title.toLowerCase().includes(needle));
+  return {
+    items: all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    totalItems: all.length,
+    totalPages: Math.ceil(all.length / PAGE_SIZE),
+  };
+}
+
+export default function BooksTab({ mine = false }) {
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
   const [page, setPage] = useState(1);
@@ -153,13 +168,13 @@ export default function BooksTab() {
 
   useEffect(() => {
     getCategories().then(setCategories).catch(() => {});
-    getAuthors().then(setAuthors).catch(() => {});
-  }, []);
+    if (!mine) getAuthors().then(setAuthors).catch(() => {});
+  }, [mine]);
 
   useEffect(() => {
     let alive = true;
     setStatus('loading');
-    getBooks({ searchTerm: term, page, pageSize: PAGE_SIZE })
+    (mine ? loadMine(term, page) : getBooks({ searchTerm: term, page, pageSize: PAGE_SIZE }))
       .then((data) => {
         if (!alive) return;
         // Deleting the last book on a page leaves it empty; step back one page.
@@ -171,7 +186,7 @@ export default function BooksTab() {
     return () => {
       alive = false;
     };
-  }, [term, page, reload]);
+  }, [term, page, reload, mine]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -203,7 +218,7 @@ export default function BooksTab() {
           <SearchIcon size={16} />
           <input
             type="search"
-            placeholder="Пошук за назвою або автором"
+            placeholder={mine ? 'Пошук за назвою' : 'Пошук за назвою або автором'}
             aria-label="Пошук книг"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -225,7 +240,9 @@ export default function BooksTab() {
       {status === 'error' ? (
         <p className="catalog-empty">Не вдалося завантажити книги.</p>
       ) : result.items.length === 0 && status === 'ready' ? (
-        <p className="catalog-empty">Книг не знайдено.</p>
+        <p className="catalog-empty">
+          {mine && !term ? 'У вас ще немає книг. Додайте першу — вона з’явиться в каталозі.' : 'Книг не знайдено.'}
+        </p>
       ) : (
         <div className="admin-table-wrap">
           <table className={`admin-table${status === 'loading' ? ' is-loading' : ''}`}>
@@ -233,7 +250,7 @@ export default function BooksTab() {
               <tr>
                 <th aria-label="Обкладинка" />
                 <th>Назва</th>
-                <th>Автор</th>
+                {!mine && <th>Автор</th>}
                 <th>Категорія</th>
                 <th className="num">Ціна</th>
                 <th className="num">Склад</th>
@@ -251,7 +268,7 @@ export default function BooksTab() {
                       {book.title}
                     </Link>
                   </td>
-                  <td>{book.author}</td>
+                  {!mine && <td>{book.author}</td>}
                   <td>{book.category}</td>
                   <td className="num">{book.price} грн</td>
                   <td className={`num${book.stock === 0 ? ' out-of-stock' : ''}`}>{book.stock}</td>
@@ -277,6 +294,7 @@ export default function BooksTab() {
           book={editing.id ? editing : null}
           categories={categories}
           authors={authors}
+          mine={mine}
           onSaved={handleSaved}
           onClose={() => setEditing(null)}
         />

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { changePassword, deleteAvatar, updateProfile, uploadAvatar } from '../../api.js';
+import { changePassword, deleteAvatar, getProfile, updateProfile, uploadAvatar } from '../../api.js';
 import TextField from '../../components/TextField.jsx';
+import { CameraIcon, LogoutIcon } from '../../components/icons.jsx';
 import { notifyProfileChange } from '../../useProfile.js';
 
 function Status({ status }) {
@@ -15,11 +16,10 @@ function Status({ status }) {
 
 const MAX_AVATAR = 5 * 1024 * 1024;
 
-// Photo with "change"/"remove"; the backend stores the file and returns its URL.
-function Avatar({ profile, onChange }) {
+// Square photo tile from the mockup: a camera icon until a photo is uploaded; click to choose a file.
+function PhotoTile({ profile, onChange }) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
-  const initials = [profile.firstName, profile.lastName].map((p) => p?.[0] ?? '').join('') || profile.email[0];
 
   const handleFile = async (e) => {
     const file = e.target.files?.[0];
@@ -43,7 +43,6 @@ function Avatar({ profile, onChange }) {
 
   const handleRemove = async () => {
     setBusy(true);
-    setStatus(null);
     try {
       await deleteAvatar();
       onChange(null);
@@ -55,52 +54,74 @@ function Avatar({ profile, onChange }) {
   };
 
   return (
-    <div className="avatar-edit">
-      {profile.avatarUrl ? (
-        <img className="avatar avatar--large" src={profile.avatarUrl} alt="Ваше фото" />
-      ) : (
-        <span className="avatar avatar--large avatar--initials" aria-hidden="true">
-          {initials.toUpperCase()}
-        </span>
+    <div className="photo-tile-wrap">
+      <label className={`photo-tile${busy ? ' is-busy' : ''}`} title="JPG, PNG або WEBP, до 5 МБ">
+        {profile.avatarUrl ? <img src={profile.avatarUrl} alt="Ваше фото" /> : <CameraIcon size={26} />}
+        <span className="visually-hidden">{profile.avatarUrl ? 'Змінити фото' : 'Додати фото'}</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={handleFile} />
+      </label>
+      {profile.avatarUrl && (
+        <button type="button" className="photo-tile-remove" disabled={busy} onClick={handleRemove}>
+          Видалити фото
+        </button>
       )}
-      <div className="avatar-edit-actions">
-        <label className={`btn-primary avatar-upload${busy ? ' is-busy' : ''}`}>
-          {busy ? 'Завантаження…' : profile.avatarUrl ? 'Змінити фото' : 'Додати фото'}
-          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={handleFile} />
-        </label>
-        {profile.avatarUrl && (
-          <button type="button" className="btn-outline-accent" disabled={busy} onClick={handleRemove}>
-            Видалити
-          </button>
-        )}
-        <small className="avatar-hint">JPG, PNG або WEBP, до 5 МБ</small>
-        <Status status={status} />
-      </div>
+      <Status status={status} />
     </div>
   );
 }
 
-function PersonalData({ profile, onSaved }) {
-  const [form, setForm] = useState({ firstName: profile.firstName ?? '', lastName: profile.lastName ?? '' });
+const fromProfile = (p) => ({
+  lastName: p.lastName ?? '',
+  firstName: p.firstName ?? '',
+  phone: (p.phone ?? '').replace(/^\+380/, ''),
+  birthDate: p.birthDate ?? '',
+});
+
+// "Дані користувача": photo, names, phone and birthday; "Вийти" sits in the panel header as in the mockup.
+function PersonalData({ profile, onSaved, onLogout }) {
+  const [form, setForm] = useState(() => fromProfile(profile));
+  const [errors, setErrors] = useState({});
   const [status, setStatus] = useState(null);
   const [saving, setSaving] = useState(false);
+  const saved = fromProfile(profile);
 
   const update = (name) => (e) => {
     setForm((f) => ({ ...f, [name]: e.target.value }));
+    setErrors((errs) => ({ ...errs, [name]: undefined }));
     setStatus(null);
   };
 
-  const unchanged = form.firstName.trim() === (profile.firstName ?? '') && form.lastName.trim() === (profile.lastName ?? '');
+  const changed = Object.keys(form).some((k) => form[k].trim() !== saved[k]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const next = { firstName: form.firstName.trim(), lastName: form.lastName.trim() };
+    const digits = form.phone.replace(/\D/g, '');
+    const found = {};
+    if (digits && digits.length !== 9) found.phone = '9 цифр після +380';
+    if (form.birthDate && new Date(form.birthDate) > new Date()) found.birthDate = 'Дата не може бути в майбутньому';
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+
+    const next = {
+      firstName: form.firstName.trim(),
+      lastName: form.lastName.trim(),
+      phone: digits ? `+380${digits}` : null,
+      birthDate: form.birthDate || null,
+    };
     setSaving(true);
     try {
       await updateProfile(next);
-      onSaved(next);
+      // Read back what the server kept: phone and birthday need backend support (see api.js).
+      const fresh = await getProfile();
+      onSaved(fresh);
       notifyProfileChange();
-      setStatus({ type: 'ok', text: 'Дані збережено' });
+      const lost = (next.phone && fresh.phone !== next.phone) || (next.birthDate && fresh.birthDate !== next.birthDate);
+      setStatus(
+        lost
+          ? { type: 'error', text: "Ім'я збережено, але телефон і дату народження сервер поки не зберігає." }
+          : { type: 'ok', text: 'Дані збережено' }
+      );
+      setForm(fromProfile(fresh));
     } catch (err) {
       setStatus({ type: 'error', text: err.message });
     } finally {
@@ -109,26 +130,71 @@ function PersonalData({ profile, onSaved }) {
   };
 
   return (
-    <form className="panel" onSubmit={handleSubmit} noValidate>
-      <h2 className="panel-title">Мої дані</h2>
-      <Avatar
-        profile={profile}
-        onChange={(avatarUrl) => {
-          onSaved({ avatarUrl });
-          notifyProfileChange();
-        }}
-      />
-      <div className="panel-fields">
-        <div className="auth-row">
-          <TextField label="Прізвище" autoComplete="family-name" value={form.lastName} onChange={update('lastName')} />
-          <TextField label="Ім'я" autoComplete="given-name" value={form.firstName} onChange={update('firstName')} />
+    <form className="account-card account-panel user-data" onSubmit={handleSubmit} noValidate>
+      <header className="account-panel-head">
+        <h2>Дані користувача</h2>
+        <button type="button" className="user-data-logout" onClick={onLogout}>
+          <LogoutIcon />
+          Вийти
+        </button>
+      </header>
+
+      <div className="user-data-body">
+        <PhotoTile
+          profile={profile}
+          onChange={(avatarUrl) => {
+            onSaved({ avatarUrl });
+            notifyProfileChange();
+          }}
+        />
+        <div className="user-data-fields">
+          <label className="checkout-field">
+            <span>Прізвище</span>
+            <input autoComplete="family-name" placeholder="Прізвище" value={form.lastName} onChange={update('lastName')} />
+          </label>
+          <label className="checkout-field">
+            <span>Ім'я</span>
+            <input autoComplete="given-name" placeholder="Ім'я" value={form.firstName} onChange={update('firstName')} />
+          </label>
+          <label className="checkout-field">
+            <span>Email</span>
+            <input type="email" value={profile.email} readOnly />
+          </label>
+          <label className={`checkout-field${errors.phone ? ' has-error' : ''}`}>
+            <span>Номер телефону</span>
+            <span className="phone-input">
+              <span className="phone-flag" aria-hidden="true" />
+              <span className="phone-prefix">+380</span>
+              <input
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                placeholder="XX XXX XX XX"
+                maxLength={12}
+                value={form.phone}
+                onChange={update('phone')}
+              />
+            </span>
+            {errors.phone && <small>{errors.phone}</small>}
+          </label>
+          <label className={`checkout-field${errors.birthDate ? ' has-error' : ''}`}>
+            <span>Дата народження</span>
+            <input type="date" max={new Date().toISOString().slice(0, 10)} value={form.birthDate} onChange={update('birthDate')} />
+            {errors.birthDate && <small>{errors.birthDate}</small>}
+          </label>
         </div>
-        <TextField label="Email" type="email" value={profile.email} readOnly disabled />
       </div>
-      <Status status={status} />
-      <button type="submit" className="btn-primary" disabled={unchanged || saving}>
-        {saving ? 'Збереження…' : 'Зберегти'}
-      </button>
+
+      {(changed || status) && (
+        <div className="user-data-actions">
+          <Status status={status} />
+          {changed && (
+            <button type="submit" className="btn-accent" disabled={saving}>
+              {saving ? 'Збереження…' : 'Зберегти зміни'}
+            </button>
+          )}
+        </div>
+      )}
     </form>
   );
 }
@@ -171,8 +237,10 @@ function PasswordForm() {
   };
 
   return (
-    <form className="panel" onSubmit={handleSubmit} noValidate>
-      <h2 className="panel-title">Зміна паролю</h2>
+    <form className="account-card account-panel password-panel" onSubmit={handleSubmit} noValidate>
+      <header className="account-panel-head">
+        <h2>Зміна паролю</h2>
+      </header>
       <div className="panel-fields">
         <TextField
           label="Поточний пароль"
@@ -209,10 +277,10 @@ function PasswordForm() {
 
 // "Мої дані": photo, name and password.
 export default function MyData() {
-  const { profile, setProfile } = useOutletContext();
+  const { profile, setProfile, askLogout } = useOutletContext();
   return (
     <div className="account-stack">
-      <PersonalData profile={profile} onSaved={(next) => setProfile((p) => ({ ...p, ...next }))} />
+      <PersonalData profile={profile} onSaved={(next) => setProfile((p) => ({ ...p, ...next }))} onLogout={askLogout} />
       <PasswordForm />
     </div>
   );

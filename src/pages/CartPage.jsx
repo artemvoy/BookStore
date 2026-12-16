@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useLocation, useOutletContext } from 'react-router-dom';
 import { getBooks, getCart, removeCartItem, updateCartItem } from '../api.js';
 import BookCard from '../components/BookCard.jsx';
 import BookCover from '../components/BookCover.jsx';
@@ -7,6 +7,7 @@ import CartSummary from '../components/CartSummary.jsx';
 import SectionHeader from '../components/SectionHeader.jsx';
 import { CartIcon, ChevronRight, CloseIcon } from '../components/icons.jsx';
 import useAuth from '../useAuth.js';
+import { FEATURES } from '../features.js';
 
 // Cart line from the API in the shape BookCover expects.
 export const coverOf = (item) => ({
@@ -16,16 +17,26 @@ export const coverOf = (item) => ({
   cover: ['#2b1a3d', '#ff2e8a'],
 });
 
-function CartLine({ item, onQuantity, onRemove, busy }) {
+// What the cart can still sell of one line: the server's refusal (INSUFFICIENT_STOCK) wins over the
+// stock the cart was loaded with, since that number may be stale.
+function stockProblem(item, refusal) {
+  const available = refusal ? refusal.availableStock : item.stockQuantity;
+  if (available <= 0) return { available: 0, text: 'Немає в наявності' };
+  if (refusal || item.quantity > available) return { available, text: `Доступно лише ${available} шт.` };
+  return null;
+}
+
+function CartLine({ item, refusal, onQuantity, onRemove, busy }) {
+  const problem = stockProblem(item, refusal);
   return (
-    <li className="cart-line">
+    <li className={`cart-line${problem ? ' has-stock-problem' : ''}`}>
       <Link to={`/book/${item.bookId}`} className="cart-line-cover" tabIndex={-1} aria-hidden="true">
         <BookCover book={coverOf(item)} />
       </Link>
       <div className="cart-line-info">
         <div className="cart-line-title">
           <Link to={`/book/${item.bookId}`}>{item.bookTitle}</Link>
-          <span className="coins-badge">x2 YOUкоїнів</span>
+          {FEATURES.bonuses && <span className="coins-badge">x2 YOUкоїнів</span>}
         </div>
         <p className="cart-line-author">{item.authorFullName}</p>
         <div className="quantity quantity--small" role="group" aria-label={`Кількість «${item.bookTitle}»`}>
@@ -41,14 +52,27 @@ function CartLine({ item, onQuantity, onRemove, busy }) {
           <button
             type="button"
             aria-label="Більше"
-            disabled={busy || item.quantity >= item.stockQuantity}
+            disabled={busy || item.quantity >= (problem?.available ?? item.stockQuantity)}
             onClick={() => onQuantity(item, item.quantity + 1)}
           >
             +
           </button>
         </div>
-        {item.quantity > item.stockQuantity && (
-          <p className="form-status form-status--error">На складі лише {item.stockQuantity} шт.</p>
+        {problem && (
+          <div className="cart-line-stock" role="alert">
+            <span>{problem.text}</span>
+            {problem.available > 0 ? (
+              item.quantity > problem.available && (
+                <button type="button" disabled={busy} onClick={() => onQuantity(item, problem.available)}>
+                  Оновити до {problem.available} шт.
+                </button>
+              )
+            ) : (
+              <button type="button" disabled={busy} onClick={() => onRemove(item)}>
+                Видалити з кошика
+              </button>
+            )}
+          </div>
         )}
       </div>
       <div className="cart-line-side">
@@ -92,10 +116,13 @@ export function EmptyCart({ signedOut = false }) {
 export default function CartPage() {
   const loggedIn = useAuth();
   const { refreshCart } = useOutletContext();
+  const { state: routeState } = useLocation();
   const [items, setItems] = useState(null);
   const [suggested, setSuggested] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // bookId -> { availableStock } from the server's INSUFFICIENT_STOCK answers (POST/PUT /api/cart).
+  const [refusals, setRefusals] = useState({});
 
   const load = () =>
     getCart()
@@ -112,15 +139,20 @@ export default function CartPage() {
       .catch(() => {});
   }, [loggedIn]);
 
-  const change = async (action) => {
+  const change = async (action, item) => {
     setBusy(true);
     setError('');
     try {
       await action();
+      if (item) setRefusals(({ [item.bookId]: _, ...rest }) => rest);
       await load();
       refreshCart();
     } catch (err) {
-      setError(err.message);
+      if (err.data?.code === 'INSUFFICIENT_STOCK' && item) {
+        // The server leaves the cart as it was; mark the line and offer the fix next to it.
+        setRefusals((r) => ({ ...r, [item.bookId]: { availableStock: err.data.availableStock ?? 0 } }));
+        await load();
+      } else setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -135,6 +167,16 @@ export default function CartPage() {
       <div className="cart-layout">
         <section className="cart-panel">
           <h1 className="cart-panel-title">Товари</h1>
+          {routeState?.reorderSkipped?.length > 0 && (
+            <div className="stock-problems" role="status">
+              <p className="stock-problems-title">Не все вдалося повернути в кошик:</p>
+              <ul>
+                {routeState.reorderSkipped.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {error && (
             <p className="form-status form-status--error" role="alert">
               {error}
@@ -146,8 +188,9 @@ export default function CartPage() {
                 key={item.id}
                 item={item}
                 busy={busy}
-                onQuantity={(i, q) => change(() => updateCartItem(i.id, q))}
-                onRemove={(i) => change(() => removeCartItem(i.id))}
+                refusal={refusals[item.bookId]}
+                onQuantity={(i, q) => change(() => updateCartItem(i.id, q), i)}
+                onRemove={(i) => change(() => removeCartItem(i.id), i)}
               />
             ))}
           </ul>
@@ -177,7 +220,7 @@ export default function CartPage() {
       {loggedIn && items?.length > 0 && suggested.length > 0 && (
         <section className="section">
           <div className="container">
-            <SectionHeader title="Вам може сподобатись" />
+            <SectionHeader title="Вам може сподобатись" linkLabel={null} />
             <div className="book-row">
               {suggested.map((b) => (
                 <BookCard key={b.id} book={b} />

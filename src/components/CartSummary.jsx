@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { coinsFor } from '../api.js';
+import { FEATURES } from '../features.js';
 
 export const cartTotals = (items) => ({
   count: items.reduce((sum, i) => sum + i.quantity, 0),
@@ -15,9 +16,11 @@ export default function CartSummary({ items, action, label = 'Товарів у 
       <p className="cart-summary-count">
         {label}: {count}
       </p>
-      <p className="coins-note">
-        На ваш рахунок буде нараховано <strong>+{coinsFor(count)} YOUкоїнів</strong>
-      </p>
+      {FEATURES.bonuses && (
+        <p className="coins-note">
+          На ваш рахунок буде нараховано <strong>+{coinsFor(count)} YOUкоїнів</strong>
+        </p>
+      )}
       <div className="cart-summary-total">
         <span>До сплати:</span>
         <strong>{total} грн</strong>
